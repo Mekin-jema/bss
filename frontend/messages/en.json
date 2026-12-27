@@ -1,4 +1,29 @@
 {
+  "landing": {
+    "brand": "Safaricom",
+    "dashboardLink": "Dashboard",
+    "eyebrow": "Product catalog portal",
+    "title": "Your product catalog, all in one place.",
+    "description": "Explore product offers, review catalog insights, and manage your product information from one clear workspace.",
+    "openDashboard": "Open dashboard",
+    "previewLabel": "Workspace overview",
+    "previewTitle": "Built for your catalog",
+    "previewBadge": "Ready",
+    "features": {
+      "offers": {
+        "title": "Product offers",
+        "description": "Find and manage the offers in your catalog."
+      },
+      "families": {
+        "title": "Product families",
+        "description": "See how your products are organized."
+      },
+      "insights": {
+        "title": "Catalog insights",
+        "description": "Review offer and status summaries at a glance."
+      }
+    }
+  },
   "catalog": {
     "brand": "Safaricom",
     "sidebar": {
@@ -18,7 +43,60 @@
       "provider": "Provider",
       "localCatalog": "Local catalog · editable",
       "open": "Open navigation",
-      "close": "Close navigation"
+      "close": "Close navigation",
+      "offerPrice": "Product Offer Price",
+      "playground": "Playground",
+      "history": "History",
+      "starred": "Starred",
+      "playgroundSettings": "Settings",
+      "models": "Models",
+      "genesis": "Genesis",
+      "explorer": "Explorer",
+      "quantum": "Quantum",
+      "documentation": "Documentation",
+      "introduction": "Introduction",
+      "getStarted": "Get Started",
+      "tutorials": "Tutorials",
+      "changelog": "Changelog",
+      "general": "General",
+      "team": "Team",
+      "billing": "Billing",
+      "limits": "Limits",
+      "more": "More",
+      "teams": {
+        "title": "Teams",
+        "enterprise": "Acme Inc",
+        "enterprisePlan": "Enterprise",
+        "startup": "Acme Corp.",
+        "startupPlan": "Startup",
+        "community": "Community",
+        "communityPlan": "Free",
+        "add": "Add team"
+      },
+      "projects": {
+        "title": "Projects",
+        "designEngineering": "Design Engineering",
+        "salesMarketing": "Sales & Marketing",
+        "travel": "Travel"
+      },
+      "projectActions": {
+        "view": "View Project",
+        "share": "Share Project",
+        "delete": "Delete Project"
+      },
+      "userMenu": {
+        "upgrade": "Upgrade to Pro",
+        "account": "Account",
+        "billing": "Billing",
+        "notifications": "Notifications",
+        "logOut": "Log out"
+      }
+    },
+    "comingSoon": {
+      "eyebrow": "Workspace",
+      "title": "Coming soon",
+      "description": "{section} is being prepared and will be available here soon.",
+      "backToDashboard": "Back to dashboard"
     },
     "header": {
       "notifications": "Notifications",
@@ -31,6 +109,10 @@
       "greeting": "Hi there,",
       "welcome": "Welcome",
       "dateRange": "Local catalog data",
+      "overview": "Catalog overview",
+      "headline": "Your catalog, in focus.",
+      "description": "A clear view of your product offers, families, and current status — all in one place.",
+      "viewOffers": "Explore product offers",
       "summary": "Catalog overview",
       "charts": "Catalog charts"
     },
@@ -38,6 +120,7 @@
       "families": "Product Families",
       "statuses": "Offer Statuses",
       "offers": "Product Offers",
+      "activeOffers": "Active Offers",
       "localRecords": "Stored in this catalog",
       "statusSummary": "Statuses currently in use",
       "waiting": "Loading local catalog"

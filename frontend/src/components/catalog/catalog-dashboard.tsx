@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowUpRight,
   Activity,
   Bell,
   ChevronDown,
@@ -31,7 +32,8 @@ import {
   YAxis,
 } from "recharts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useTranslations } from "next-intl";
+import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import {
   createProductOffer,
@@ -62,9 +64,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 const EMPTY_FILTERS: CatalogFilters = {};
 
-export function CatalogDashboard() {
+export function CatalogDashboard({
+  embedded = false,
+  view,
+}: Readonly<{ embedded?: boolean; view?: "dashboard" | "offers" }> = {}) {
+  const locale = useLocale();
   const t = useTranslations("catalog");
   const queryClient = useQueryClient();
+  const [internalSection, setInternalSection] = useState<"dashboard" | "offers">("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(true);
   const [draft, setDraft] = useState({ family: "", status: "" });
@@ -73,7 +80,6 @@ export function CatalogDashboard() {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(8);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [section, setSection] = useState<"dashboard" | "offers">("dashboard");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingOffer, setEditingOffer] = useState<Record<string, JsonValue> | null>(null);
   const query = useProductOffers(filters);
@@ -129,11 +135,22 @@ export function CatalogDashboard() {
     });
     return Array.from(counts, ([name, count]) => ({ name, count })).slice(0, 8);
   }, [offers]);
+  const activeOfferCount = useMemo(
+    () =>
+      offers.filter(
+        (offer) =>
+          offerField(offer, ["status", "poStatus", "lifecycleStatus"]).toLocaleLowerCase() ===
+          "active",
+      ).length,
+    [offers],
+  );
+  const section = view ?? internalSection;
+
   function applyFilters() {
     setPage(0);
     setSelectedId(null);
     setFilters({ ...draft });
-    setSection("offers");
+    setInternalSection("offers");
   }
 
   function clearFilters() {
@@ -141,16 +158,16 @@ export function CatalogDashboard() {
     setFilters(EMPTY_FILTERS);
     setPage(0);
     setSelectedId(null);
-    setSection("offers");
+    setInternalSection("offers");
   }
 
   function showDashboard() {
-    setSection("dashboard");
+    setInternalSection("dashboard");
     setSidebarOpen(false);
   }
 
   function showOffers() {
-    setSection("offers");
+    setInternalSection("offers");
     setSidebarOpen(false);
   }
 
@@ -177,37 +194,46 @@ export function CatalogDashboard() {
 
   const stats = [
     {
-      label: t("stats.families"),
-      value: query.isSuccess ? familyCounts.length.toLocaleString() : "—",
-      note: t("stats.localRecords"),
-      color: "blue",
-      icon: <Grid2X2 size={17} />,
-    },
-    {
       label: t("stats.offers"),
       value: query.isSuccess ? totalOffers.toLocaleString() : "—",
-      note: query.isSuccess ? t("stats.localRecords") : t("stats.waiting"),
+      note: t("stats.localRecords"),
       color: "green",
       icon: <Package size={17} />,
+    },
+    {
+      label: t("stats.activeOffers"),
+      value: query.isSuccess ? activeOfferCount.toLocaleString() : "—",
+      note: query.isSuccess ? t("stats.localRecords") : t("stats.waiting"),
+      color: "blue",
+      icon: <Activity size={17} />,
+    },
+    {
+      label: t("stats.families"),
+      value: query.isSuccess ? familyCounts.length.toLocaleString() : "—",
+      note: t("stats.statusSummary"),
+      color: "yellow",
+      icon: <Grid2X2 size={17} />,
     },
     {
       label: t("stats.statuses"),
       value: query.isSuccess ? statusCounts.length.toLocaleString() : "—",
       note: t("stats.statusSummary"),
-      color: "yellow",
-      icon: <Activity size={17} />,
+      color: "purple",
+      icon: <ShieldCheck size={17} />,
     },
   ];
+  const Main = embedded ? "div" : "main";
 
   return (
-    <div className="portal-shell">
-      {sidebarOpen && (
+    <div className={embedded ? "catalog-dashboard-embedded" : "portal-shell"}>
+      {!embedded && sidebarOpen && (
         <button
           aria-label={t("sidebar.close")}
           className="mobile-backdrop"
           onClick={() => setSidebarOpen(false)}
         />
       )}
+      {!embedded && (
       <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
@@ -224,10 +250,10 @@ export function CatalogDashboard() {
             <LayoutDashboard size={17} />
             <span>{t("sidebar.dashboard")}</span>
           </button>
-          <button className="nav-item" onClick={showDashboard}>
+          <Link className="nav-item no-underline" href={`/${locale}`}>
             <Home size={17} />
             <span>{t("sidebar.home")}</span>
-          </button>
+          </Link>
           <button
             aria-expanded={catalogOpen}
             className={`nav-item ${section === "offers" ? "nav-active" : ""}`}
@@ -281,8 +307,10 @@ export function CatalogDashboard() {
           <span>{t("sidebar.localCatalog")}</span>
         </div>
       </aside>
+      )}
 
-      <main className="main-area">
+      <Main className="main-area">
+        {!embedded && (
         <header className="topbar">
           <button
             aria-label={t("sidebar.open")}
@@ -308,32 +336,55 @@ export function CatalogDashboard() {
             </button>
           </div>
         </header>
+        )}
 
         <div className="content-area">
-          <div className="welcome-row">
-            <div>
-              <p className="welcome-title">{t("dashboard.greeting")}</p>
-              <p className="welcome-subtitle">{t("dashboard.welcome")}</p>
-            </div>
-            <div className="date-range">{t("dashboard.dateRange")}</div>
-          </div>
-
-          <section aria-label={t("dashboard.summary")} className="stats-grid">
-            {stats.map((stat) => (
-              <article className={`stat-card stat-${stat.color}`} key={stat.label}>
-                <div className="stat-top">
-                  <span>{stat.label}</span>
-                  <span className="stat-icon">{stat.icon}</span>
+          {section === "dashboard" && (
+            <>
+              <section className="dashboard-hero">
+                <div className="dashboard-hero-copy">
+                  <span className="dashboard-eyebrow">
+                    <Activity size={14} />
+                    {t("dashboard.overview")}
+                  </span>
+                  <h2>{t("dashboard.headline")}</h2>
+                  <p>{t("dashboard.description")}</p>
+                  <Link className="dashboard-hero-link" href={`/${locale}/product-offers`}>
+                    {t("dashboard.viewOffers")}
+                    <ArrowUpRight size={16} />
+                  </Link>
                 </div>
-                <strong>{stat.value}</strong>
-                <small>{stat.note}</small>
-              </article>
-            ))}
-          </section>
+                <div className="dashboard-hero-art" aria-hidden="true">
+                  <div className="dashboard-orbit dashboard-orbit-outer" />
+                  <div className="dashboard-orbit dashboard-orbit-inner" />
+                  <span className="dashboard-hero-mark"><Package size={30} /></span>
+                  <span className="dashboard-spark dashboard-spark-one" />
+                  <span className="dashboard-spark dashboard-spark-two" />
+                </div>
+                <div className="dashboard-hero-meta">
+                  <span className="dashboard-live-dot" />
+                  <span>{t("dashboard.dateRange")}</span>
+                </div>
+              </section>
+
+              <section aria-label={t("dashboard.summary")} className="stats-grid dashboard-stats-grid">
+                {stats.map((stat) => (
+                  <article className={`stat-card stat-${stat.color}`} key={stat.label}>
+                    <div className="stat-top">
+                      <span>{stat.label}</span>
+                      <span className="stat-icon">{stat.icon}</span>
+                    </div>
+                    <strong>{stat.value}</strong>
+                    <small>{stat.note}</small>
+                  </article>
+                ))}
+              </section>
+            </>
+          )}
 
           {section === "dashboard" && (
             <section aria-label={t("dashboard.charts")} className="charts-grid">
-              <article className="panel chart-card">
+              <article className="panel chart-card dashboard-chart-card">
                 <div className="panel-heading">
                   <div>
                     <h2>{t("charts.offersByFamily")}</h2>
@@ -357,7 +408,7 @@ export function CatalogDashboard() {
                   <ChartEmpty text={query.isError ? t("states.chartError") : t("states.noFamilyData")} />
                 )}
               </article>
-              <article className="panel chart-card">
+              <article className="panel chart-card dashboard-chart-card">
                 <div className="panel-heading">
                   <div>
                     <h2>{t("charts.offerStatus")}</h2>
@@ -384,7 +435,7 @@ export function CatalogDashboard() {
             </section>
           )}
 
-          <section className="panel catalog-panel" id="offers">
+          {section === "offers" && <section className="panel catalog-panel" id="offers">
             <div className="catalog-heading">
               <div>
                 <div className="section-title-row">
@@ -575,13 +626,13 @@ export function CatalogDashboard() {
                 onEdit={openEdit}
               />
             </div>
-          </section>
+          </section>}
           <footer className="page-footer">
             <span>{t("footer.disclaimer")}</span>
             <span>{t("footer.source")}</span>
           </footer>
         </div>
-      </main>
+      </Main>
       <Dialog
         onOpenChange={(open) => {
           setEditorOpen(open);
