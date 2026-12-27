@@ -5,10 +5,10 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
-from sqlalchemy import Select, or_, select
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import ProductOffer
+from app.db.models import ProductOffer, ProductOfferVersion
 from app.db.session import get_db_session
 from app.schemas.catalog import CatalogPayload, ProductOfferCreate, ProductOfferUpdate
 
@@ -30,6 +30,32 @@ def _offer_payload(offer: ProductOffer) -> dict[str, object]:
     }
 
 
+def _version_snapshot(offer: ProductOffer, version: int) -> ProductOfferVersion:
+    return ProductOfferVersion(
+        product_offer_id=offer.id,
+        version=version,
+        status=offer.status,
+        snapshot={
+            "id": offer.id,
+            "name": offer.name,
+            "productFamily": offer.product_family,
+            "status": offer.status,
+            "price": float(offer.price) if isinstance(offer.price, Decimal) else None,
+            "description": offer.description,
+            "attributes": offer.attributes,
+        },
+    )
+
+
+def _version_payload(version: ProductOfferVersion) -> dict[str, object]:
+    return {
+        "version": version.version,
+        "status": version.status,
+        "snapshot": version.snapshot,
+        "createdAt": version.created_at.isoformat(),
+    }
+
+
 @router.get("/product-offers", response_model=CatalogPayload)
 async def list_product_offers(
     session: DbSession,
@@ -37,23 +63,32 @@ async def list_product_offers(
     offer_status: Annotated[str | None, Query(alias="status", max_length=40)] = None,
     search: Annotated[str | None, Query(max_length=160)] = None,
 ) -> CatalogPayload:
-    """List local product offers, optionally filtered by family, status, or text."""
+    """List local product offers, optionally filtered by family, status, or search."""
     statement: Select[tuple[ProductOffer]] = select(ProductOffer)
     if family:
         statement = statement.where(ProductOffer.product_family.ilike(f"%{family}%"))
     if offer_status:
         statement = statement.where(ProductOffer.status.ilike(offer_status))
-    if search:
-        pattern = f"%{search}%"
-        statement = statement.where(
-            or_(
-                ProductOffer.name.ilike(pattern),
-                ProductOffer.product_family.ilike(pattern),
-                ProductOffer.description.ilike(pattern),
-            )
-        )
     offers = (await session.scalars(statement.order_by(ProductOffer.created_at.desc()))).all()
+    if search:
+        term = search.strip().casefold()
+        if term:
+            offers = [
+                offer
+                for offer in offers
+                if term in _offer_search_text(offer).casefold()
+            ]
     return CatalogPayload(payload=[_offer_payload(offer) for offer in offers])
+
+
+def _offer_search_text(offer: ProductOffer) -> str:
+    values = [
+        offer.name,
+        offer.product_family,
+        offer.description,
+        offer.attributes,
+    ]
+    return " ".join(str(value) for value in values if value is not None)
 
 
 @router.post("/product-offers", response_model=CatalogPayload, status_code=status.HTTP_201_CREATED)
@@ -69,9 +104,39 @@ async def create_product_offer(body: ProductOfferCreate, session: DbSession) -> 
         attributes=body.attributes,
     )
     session.add(offer)
+    session.add(_version_snapshot(offer, 1))
     await session.commit()
     await session.refresh(offer)
     return CatalogPayload(payload=_offer_payload(offer))
+
+
+@router.get("/product-offers/{offer_id}/versions", response_model=CatalogPayload)
+async def list_product_offer_versions(
+    offer_id: Annotated[UUID, Path()], session: DbSession
+) -> CatalogPayload:
+    """Return a product offer's snapshots, newest version first."""
+    offer = await session.get(ProductOffer, str(offer_id))
+    if offer is None:
+        raise HTTPException(status_code=404, detail="Product offer not found.")
+    versions = (
+        await session.scalars(
+            select(ProductOfferVersion)
+            .where(ProductOfferVersion.product_offer_id == str(offer_id))
+            .order_by(ProductOfferVersion.version.desc())
+        )
+    ).all()
+    if not versions:
+        return CatalogPayload(
+            payload=[
+                {
+                    "version": 1,
+                    "status": offer.status,
+                    "snapshot": _version_snapshot(offer, 1).snapshot,
+                    "createdAt": offer.created_at.isoformat(),
+                }
+            ]
+        )
+    return CatalogPayload(payload=[_version_payload(version) for version in versions])
 
 
 @router.get("/product-offers/{offer_id}", response_model=CatalogPayload)
@@ -84,6 +149,7 @@ async def get_product_offer(offer_id: Annotated[UUID, Path()], session: DbSessio
 
 
 @router.patch("/product-offers/{offer_id}", response_model=CatalogPayload)
+@router.put("/product-offers/{offer_id}", response_model=CatalogPayload)
 async def update_product_offer(
     offer_id: Annotated[UUID, Path()],
     body: ProductOfferUpdate,
@@ -96,8 +162,21 @@ async def update_product_offer(
     offer = await session.get(ProductOffer, str(offer_id))
     if offer is None:
         raise HTTPException(status_code=404, detail="Product offer not found.")
+    versions = (
+        await session.scalars(
+            select(ProductOfferVersion).where(
+                ProductOfferVersion.product_offer_id == str(offer_id)
+            )
+        )
+    ).all()
+    if not versions:
+        session.add(_version_snapshot(offer, 1))
+        next_version = 2
+    else:
+        next_version = max(version.version for version in versions) + 1
     for field, value in changes.items():
         setattr(offer, field, value)
+    session.add(_version_snapshot(offer, next_version))
     await session.commit()
     await session.refresh(offer)
     return CatalogPayload(payload=_offer_payload(offer))
