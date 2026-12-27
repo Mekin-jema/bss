@@ -30,18 +30,30 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import {
+  createProductOffer,
+  deleteProductOffer,
   extractOffers,
-  getTotalCount,
   offerField,
   offerId,
+  updateProductOffer,
   type CatalogFilters,
+  type JsonValue,
+  type ProductOfferInput,
 } from "@/lib/catalog-api";
 import { useProductOffers } from "@/hooks/use-product-offers";
 import { OfferDetail } from "./offer-detail";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { SearchInput } from "@/components/ui/search-input";
@@ -52,21 +64,38 @@ const EMPTY_FILTERS: CatalogFilters = {};
 
 export function CatalogDashboard() {
   const t = useTranslations("catalog");
+  const queryClient = useQueryClient();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(true);
-  const [draft, setDraft] = useState({
-    productSpecificationsTypeId: "",
-    productFamilyId: "",
-    productOfferGroupId: "",
-    productSubGroupId: "",
-  });
+  const [draft, setDraft] = useState({ family: "", status: "" });
   const [filters, setFilters] = useState<CatalogFilters>(EMPTY_FILTERS);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(8);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [section, setSection] = useState<"dashboard" | "offers">("dashboard");
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingOffer, setEditingOffer] = useState<Record<string, JsonValue> | null>(null);
   const query = useProductOffers(filters);
+  const saveMutation = useMutation({
+    mutationFn: ({ id, values }: { id?: string; values: ProductOfferInput }) =>
+      id ? updateProductOffer(id, values) : createProductOffer(values),
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({ queryKey: ["catalog", "product-offers"] });
+      if (isRecord(result.payload) && typeof result.payload.id === "string") {
+        setSelectedId(result.payload.id);
+      }
+      setEditorOpen(false);
+      setEditingOffer(null);
+    },
+  });
+  const deleteMutation = useMutation({
+    mutationFn: deleteProductOffer,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["catalog", "product-offers"] });
+      setSelectedId(null);
+    },
+  });
   const offers = useMemo(
     () => (query.data ? extractOffers(query.data.payload) : []),
     [query.data],
@@ -83,7 +112,7 @@ export function CatalogDashboard() {
     offers.find((offer, index) => offerId(offer, index) === selectedId) ??
     visibleOffers[0] ??
     null;
-  const upstreamTotal = query.data ? getTotalCount(query.data.payload) : null;
+  const totalOffers = offers.length;
   const familyCounts = useMemo(() => {
     const counts = new Map<string, number>();
     offers.forEach((offer) => {
@@ -100,22 +129,6 @@ export function CatalogDashboard() {
     });
     return Array.from(counts, ([name, count]) => ({ name, count })).slice(0, 8);
   }, [offers]);
-  const bundleCount = useMemo(
-    () => offers.filter((offer) => {
-      const classification = offerField(offer, [
-        "productType",
-        "productOfferType",
-        "offerType",
-        "productCategory",
-      ]);
-      return classification.toLocaleLowerCase().includes("bundle");
-    }).length,
-    [offers],
-  );
-  const hasBundleMarker = offers.some((offer) =>
-    ["productType", "productOfferType", "offerType", "productCategory"].some((key) => key in offer),
-  );
-
   function applyFilters() {
     setPage(0);
     setSelectedId(null);
@@ -124,12 +137,7 @@ export function CatalogDashboard() {
   }
 
   function clearFilters() {
-    setDraft({
-      productSpecificationsTypeId: "",
-      productFamilyId: "",
-      productOfferGroupId: "",
-      productSubGroupId: "",
-    });
+    setDraft({ family: "", status: "" });
     setFilters(EMPTY_FILTERS);
     setPage(0);
     setSelectedId(null);
@@ -146,31 +154,46 @@ export function CatalogDashboard() {
     setSidebarOpen(false);
   }
 
+  function openCreate() {
+    saveMutation.reset();
+    setEditingOffer(null);
+    setEditorOpen(true);
+  }
+
+  function openEdit() {
+    if (!selectedOffer) return;
+    saveMutation.reset();
+    setEditingOffer(selectedOffer);
+    setEditorOpen(true);
+  }
+
+  function confirmDelete() {
+    if (!selectedOffer) return;
+    const name = offerField(selectedOffer, ["name"]);
+    if (window.confirm(t("offers.confirmDelete", { name }))) {
+      deleteMutation.mutate(offerId(selectedOffer, 0));
+    }
+  }
+
   const stats = [
     {
-      label: t("stats.offerGroups"),
-      value: "—",
-      note: t("stats.noGroupEndpoint"),
+      label: t("stats.families"),
+      value: query.isSuccess ? familyCounts.length.toLocaleString() : "—",
+      note: t("stats.localRecords"),
       color: "blue",
       icon: <Grid2X2 size={17} />,
     },
     {
       label: t("stats.offers"),
-      value: query.isSuccess ? (upstreamTotal ?? offers.length).toLocaleString() : "—",
-      note: query.isSuccess
-        ? upstreamTotal === null
-          ? t("stats.loaded", { count: offers.length })
-          : t("stats.fromGateway")
-        : t("stats.waiting"),
+      value: query.isSuccess ? totalOffers.toLocaleString() : "—",
+      note: query.isSuccess ? t("stats.localRecords") : t("stats.waiting"),
       color: "green",
       icon: <Package size={17} />,
     },
     {
-      label: t("stats.bundleOffers"),
-      value: query.isSuccess && hasBundleMarker ? bundleCount.toLocaleString() : "—",
-      note: query.isSuccess && hasBundleMarker
-        ? t("stats.matchingReturned")
-        : t("stats.noBundleField"),
+      label: t("stats.statuses"),
+      value: query.isSuccess ? statusCounts.length.toLocaleString() : "—",
+      note: t("stats.statusSummary"),
       color: "yellow",
       icon: <Activity size={17} />,
     },
@@ -255,7 +278,7 @@ export function CatalogDashboard() {
         </nav>
         <div className="sidebar-bottom">
           <CircleHelp size={15} />
-          <span>{t("sidebar.readOnly")}</span>
+          <span>{t("sidebar.localCatalog")}</span>
         </div>
       </aside>
 
@@ -314,7 +337,7 @@ export function CatalogDashboard() {
                 <div className="panel-heading">
                   <div>
                     <h2>{t("charts.offersByFamily")}</h2>
-                    <p>{t("charts.returnedOnly")}</p>
+                    <p>{t("charts.localRecords")}</p>
                   </div>
                   <button className="more-button" aria-label={t("charts.options")} disabled title={t("header.sampleControl")}>···</button>
                 </div>
@@ -338,7 +361,7 @@ export function CatalogDashboard() {
                 <div className="panel-heading">
                   <div>
                     <h2>{t("charts.offerStatus")}</h2>
-                    <p>{t("charts.returnedOnly")}</p>
+                    <p>{t("charts.localRecords")}</p>
                   </div>
                   <button className="more-button" aria-label={t("charts.options")} disabled title={t("header.sampleControl")}>···</button>
                 </div>
@@ -366,7 +389,7 @@ export function CatalogDashboard() {
               <div>
                 <div className="section-title-row">
                   <h2>{t("offers.title")}</h2>
-                  <span className="live-tag"><span />{t("offers.liveTag")}</span>
+                  <span className="live-tag"><span />{t("offers.localTag")}</span>
                 </div>
                 <p>{t("offers.subtitle")}</p>
               </div>
@@ -385,27 +408,15 @@ export function CatalogDashboard() {
 
             <div className="filters-box">
               <FilterInput
-                label={t("filters.customerType")}
-                value={draft.productSpecificationsTypeId}
-                onChange={(value) => setDraft({ ...draft, productSpecificationsTypeId: value })}
-                placeholder={t("filters.any")}
-              />
-              <FilterInput
                 label={t("filters.productFamily")}
-                value={draft.productFamilyId}
-                onChange={(value) => setDraft({ ...draft, productFamilyId: value })}
+                value={draft.family}
+                onChange={(value) => setDraft({ ...draft, family: value })}
                 placeholder={t("filters.any")}
               />
               <FilterInput
-                label={t("filters.offerGroup")}
-                value={draft.productOfferGroupId}
-                onChange={(value) => setDraft({ ...draft, productOfferGroupId: value })}
-                placeholder={t("filters.any")}
-              />
-              <FilterInput
-                label={t("filters.subGroup")}
-                value={draft.productSubGroupId}
-                onChange={(value) => setDraft({ ...draft, productSubGroupId: value })}
+                label={t("filters.status")}
+                value={draft.status}
+                onChange={(value) => setDraft({ ...draft, status: value })}
                 placeholder={t("filters.any")}
               />
               <div className="filter-actions">
@@ -418,10 +429,14 @@ export function CatalogDashboard() {
               </div>
             </div>
 
-            {query.isError && (
+            {(query.isError || saveMutation.isError || deleteMutation.isError) && (
               <div className="error-banner" role="alert">
-                <span>{query.error.message}</span>
-                <button onClick={() => void query.refetch()}>{t("states.retry")}</button>
+                <span>
+                  {query.isError
+                    ? query.error.message
+                    : saveMutation.error?.message ?? deleteMutation.error?.message}
+                </span>
+                {query.isError && <button onClick={() => void query.refetch()}>{t("states.retry")}</button>}
               </div>
             )}
 
@@ -429,7 +444,7 @@ export function CatalogDashboard() {
               <div className="offer-list">
                 <div className="offer-list-toolbar">
                   <span className="list-count">
-                    {t("offers.allOffers")} <b>{query.isSuccess ? (upstreamTotal ?? offers.length) : "—"}</b>
+                    {t("offers.allOffers")} <b>{query.isSuccess ? totalOffers : "—"}</b>
                   </span>
                   <SearchInput
                     onChange={(value) => {
@@ -440,15 +455,9 @@ export function CatalogDashboard() {
                     placeholder={t("offers.search")}
                     value={search}
                   />
-                  <Button
-                    aria-label={t("offers.noCreate")}
-                    className="add-button"
-                    disabled
-                    size="icon"
-                    title={t("offers.readOnly")}
-                    variant="outline"
-                  >
+                  <Button onClick={openCreate} size="sm" variant="outline">
                     <Plus size={14} />
+                    {t("offers.create")}
                   </Button>
                 </div>
 
@@ -559,7 +568,12 @@ export function CatalogDashboard() {
                 )}
               </div>
 
-              <OfferDetail offer={selectedOffer} />
+              <OfferDetail
+                deleting={deleteMutation.isPending}
+                offer={selectedOffer}
+                onDelete={confirmDelete}
+                onEdit={openEdit}
+              />
             </div>
           </section>
           <footer className="page-footer">
@@ -568,6 +582,31 @@ export function CatalogDashboard() {
           </footer>
         </div>
       </main>
+      <Dialog
+        onOpenChange={(open) => {
+          setEditorOpen(open);
+          if (!open) setEditingOffer(null);
+        }}
+        open={editorOpen}
+      >
+        <DialogContent className="offer-editor-dialog">
+          <DialogHeader>
+            <DialogTitle>{t(editingOffer ? "editor.editTitle" : "editor.createTitle")}</DialogTitle>
+            <DialogDescription>{t("editor.description")}</DialogDescription>
+          </DialogHeader>
+          <OfferEditor
+            key={editingOffer ? offerId(editingOffer, 0) : "new"}
+            offer={editingOffer}
+            onCancel={() => setEditorOpen(false)}
+            onSave={(values) => saveMutation.mutateAsync({
+              id: editingOffer ? offerId(editingOffer, 0) : undefined,
+              values,
+            })}
+            saving={saveMutation.isPending}
+          />
+          {saveMutation.isError && <p className="form-error" role="alert">{saveMutation.error.message}</p>}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -593,6 +632,126 @@ function FilterInput({
       />
     </label>
   );
+}
+
+function OfferEditor({
+  offer,
+  onSave,
+  onCancel,
+  saving,
+}: Readonly<{
+  offer: Record<string, JsonValue> | null;
+  onSave: (values: ProductOfferInput) => Promise<unknown>;
+  onCancel: () => void;
+  saving: boolean;
+}>) {
+  const t = useTranslations("catalog");
+  const [error, setError] = useState<string | null>(null);
+  const attributes = offer && isRecord(offer.attributes) ? offer.attributes : {};
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    const form = new FormData(event.currentTarget);
+    let parsedAttributes: unknown;
+    try {
+      parsedAttributes = JSON.parse(String(form.get("attributes") || "{}"));
+    } catch {
+      setError(t("editor.invalidAttributes"));
+      return;
+    }
+    if (!isRecord(parsedAttributes)) {
+      setError(t("editor.attributesObject"));
+      return;
+    }
+    const rawPrice = String(form.get("price") ?? "").trim();
+    const values: ProductOfferInput = {
+      name: String(form.get("name") ?? "").trim(),
+      productFamily: String(form.get("productFamily") ?? "").trim() || null,
+      status: String(form.get("status") ?? "").trim(),
+      price: rawPrice ? Number(rawPrice) : null,
+      description: String(form.get("description") ?? "").trim() || null,
+      attributes: parsedAttributes,
+    };
+    try {
+      await onSave(values);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : t("editor.saveFailed"));
+    }
+  }
+
+  return (
+    <form className="offer-editor-form" onSubmit={(event) => void submit(event)}>
+      <label className="editor-field">
+        <span>{t("editor.name")}</span>
+        <Input
+          autoFocus
+          defaultValue={offerField(offer ?? {}, ["name"])}
+          maxLength={160}
+          name="name"
+          required
+        />
+      </label>
+      <div className="editor-grid">
+        <label className="editor-field">
+          <span>{t("editor.family")}</span>
+          <Input
+            defaultValue={offerField(offer ?? {}, ["productFamily"])}
+            maxLength={120}
+            name="productFamily"
+          />
+        </label>
+        <label className="editor-field">
+          <span>{t("editor.status")}</span>
+          <Input
+            defaultValue={offerField(offer ?? {}, ["status"]) || "Draft"}
+            maxLength={40}
+            name="status"
+            required
+          />
+        </label>
+      </div>
+      <label className="editor-field">
+        <span>{t("editor.price")}</span>
+        <Input
+          defaultValue={offerField(offer ?? {}, ["price"])}
+          min="0"
+          name="price"
+          step="0.01"
+          type="number"
+        />
+      </label>
+      <label className="editor-field">
+        <span>{t("editor.descriptionLabel")}</span>
+        <textarea
+          className="editor-textarea"
+          defaultValue={offerField(offer ?? {}, ["description"])}
+          maxLength={4000}
+          name="description"
+          rows={3}
+        />
+      </label>
+      <label className="editor-field">
+        <span>{t("editor.attributes")}</span>
+        <textarea
+          className="editor-textarea editor-json-input"
+          defaultValue={JSON.stringify(attributes, null, 2)}
+          name="attributes"
+          rows={7}
+          spellCheck={false}
+        />
+      </label>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="editor-actions">
+        <Button onClick={onCancel} type="button" variant="outline">{t("editor.cancel")}</Button>
+        <Button disabled={saving} type="submit">{saving ? t("editor.saving") : t("editor.save")}</Button>
+      </div>
+    </form>
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, JsonValue> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function ChartEmpty({ text }: Readonly<{ text: string }>) {

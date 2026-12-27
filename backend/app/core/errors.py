@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 
 async def handle_http_error(request: Request, exc: Exception) -> JSONResponse:
-    """Return a short error without forwarding potentially sensitive upstream bodies."""
+    """Return a short, stable application error response."""
     from fastapi import HTTPException
 
     if not isinstance(exc, HTTPException):

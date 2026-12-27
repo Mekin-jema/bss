@@ -1,31 +1,27 @@
-"""FastAPI application for the Safaricom APIGW catalog portal."""
+"""FastAPI application for the local product catalog portal."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.routes.v1.catalog import router as catalog_router
-from app.core.config import settings
 from app.core.errors import handle_http_error, handle_validation_error
-from app.db.session import engine
+from app.db.session import create_database_tables, engine
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Share one HTTP connection pool across requests."""
-    app.state.settings = settings
-    async with httpx.AsyncClient(follow_redirects=False) as client:
-        app.state.http_client = client
-        yield
+    """Initialize the local catalog schema and database resources."""
+    await create_database_tables()
+    yield
     await engine.dispose()
 
 
-app = FastAPI(title="Safaricom APIGW Catalog Portal", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Local Product Catalog Portal", version="0.1.0", lifespan=lifespan)
 app.add_exception_handler(HTTPException, handle_http_error)
 app.add_exception_handler(RequestValidationError, handle_validation_error)
 app.include_router(catalog_router, prefix="/api/v1")

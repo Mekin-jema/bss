@@ -37,6 +37,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ==========================================
 FROM builder AS test
 
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --system-certs
+
 COPY backend/tests ./tests
 
 CMD ["/app/.venv/bin/pytest", "-q"]

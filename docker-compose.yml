@@ -40,13 +40,6 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-apigw_portal}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-apigw_portal}}
 
-      APIGW_PRODUCT_BASE_URL: ${APIGW_PRODUCT_BASE_URL:-}
-      APIGW_ACCESS_TOKEN: ${APIGW_ACCESS_TOKEN:-}
-      APIGW_TOKEN_URL: ${APIGW_TOKEN_URL:-}
-      APIGW_CLIENT_ID: ${APIGW_CLIENT_ID:-}
-      APIGW_CLIENT_SECRET: ${APIGW_CLIENT_SECRET:-}
-      APIGW_X_AUTHORIZATION: ${APIGW_X_AUTHORIZATION:-}
-
     ports:
       - "8000:8000"
 

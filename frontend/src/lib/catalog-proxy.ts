@@ -1,10 +1,15 @@
 const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8000";
 
-export async function proxyCatalogRequest(path: string, search = ""): Promise<Response> {
+export async function proxyCatalogRequest(path: string, request: Request): Promise<Response> {
   try {
-    const response = await fetch(new URL(`${path}${search}`, backendUrl), {
+    const headers = new Headers({ Accept: "application/json" });
+    const contentType = request.headers.get("content-type");
+    if (contentType) headers.set("content-type", contentType);
+    const response = await fetch(new URL(`${path}${new URL(request.url).search}`, backendUrl), {
+      method: request.method,
+      headers,
+      body: request.method === "GET" || request.method === "HEAD" ? undefined : await request.text(),
       cache: "no-store",
-      headers: { Accept: "application/json" },
     });
     return new Response(response.body, {
       status: response.status,

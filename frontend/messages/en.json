@@ -16,7 +16,7 @@
       "auditInfo": "Audit Info",
       "configuration": "Configuration",
       "provider": "Provider",
-      "readOnly": "Catalog sample · read only",
+      "localCatalog": "Local catalog · editable",
       "open": "Open navigation",
       "close": "Close navigation"
     },
@@ -24,44 +24,43 @@
       "notifications": "Notifications",
       "refresh": "Refresh catalog",
       "user": "User profile",
-      "sampleControl": "Not included in this catalog sample"
+      "sampleControl": "Not included in this catalog"
     },
     "dashboard": {
       "title": "Dashboard",
       "greeting": "Hi there,",
       "welcome": "Welcome",
-      "dateRange": "Live APIGW data",
+      "dateRange": "Local catalog data",
       "summary": "Catalog overview",
       "charts": "Catalog charts"
     },
     "stats": {
-      "offerGroups": "Product Offer Groups",
-      "noGroupEndpoint": "Not exposed by this collection",
+      "families": "Product Families",
+      "statuses": "Offer Statuses",
       "offers": "Product Offers",
-      "fromGateway": "Total reported by APIGW",
-      "loaded": "{count} loaded from APIGW",
-      "waiting": "Waiting for catalog response",
-      "bundleOffers": "Bundle Product Offers",
-      "matchingReturned": "Matching returned records",
-      "noBundleField": "Not identified in response fields"
+      "localRecords": "Stored in this catalog",
+      "statusSummary": "Statuses currently in use",
+      "waiting": "Loading local catalog"
     },
     "charts": {
       "offersByFamily": "Product Offers by Family",
       "offerStatus": "Product Offer Status",
-      "returnedOnly": "Based on the response currently returned",
+      "localRecords": "Based on local catalog records",
       "options": "Chart options"
     },
     "offers": {
       "title": "Product Offer",
-      "liveTag": "APIGW",
-      "subtitle": "Browse the offers returned by the product catalog service.",
+      "localTag": "LOCAL",
+      "subtitle": "Create and manage product offers stored in this catalog.",
       "refresh": "Refresh",
-      "allOffers": "Returned offers",
-      "search": "Search returned offers",
+      "allOffers": "Product offers",
+      "search": "Search product offers",
       "searchButton": "Apply search",
       "clearSearch": "Clear search",
-      "noCreate": "Create offer unavailable",
-      "readOnly": "This sample is read-only.",
+      "create": "Create offer",
+      "edit": "Edit",
+      "delete": "Delete",
+      "confirmDelete": "Delete “{name}”? This cannot be undone.",
       "unnamed": "Unnamed offer",
       "familyUnavailable": "Family not provided",
       "rowsPerPage": "Rows per page",
@@ -76,10 +75,8 @@
       "status": "Status"
     },
     "filters": {
-      "customerType": "Product Type ID",
-      "productFamily": "Product Family ID",
-      "offerGroup": "Product Offer Group ID",
-      "subGroup": "Product Offer Sub Group ID",
+      "productFamily": "Product Family",
+      "status": "Status",
       "any": "Any",
       "clear": "Clear filter",
       "apply": "Apply filters"
@@ -89,8 +86,8 @@
       "loadFailed": "Offers could not be loaded.",
       "noOffers": "No product offers matched this request.",
       "retry": "Retry",
-      "noFamilyData": "No product family data in the response.",
-      "noStatusData": "No offer status data in the response.",
+      "noFamilyData": "No product family data in this catalog.",
+      "noStatusData": "No offer status data in this catalog.",
       "chartError": "Catalog data is unavailable."
     },
     "detail": {
@@ -98,7 +95,7 @@
       "selectedOffer": "SELECTED OFFER",
       "family": "Family",
       "offerPrice": "Offer Price",
-      "sourceValue": "From APIGW response",
+      "sourceValue": "Local catalog record",
       "tabs": "Offer detail sections",
       "offerInfo": "Offer Info",
       "eligibleOffers": "Eligible Offers",
@@ -106,20 +103,35 @@
       "contract": "Contract",
       "price": "Product Offer Price",
       "specification": "Product Specification",
-      "translations": "Translations",
       "rawResponse": "Raw data",
-      "rawResponseTitle": "APIGW response",
-      "rawResponseDescription": "Read-only response fields returned for this product offer.",
+      "rawResponseTitle": "Product offer data",
+      "rawResponseDescription": "All fields saved for this product offer.",
       "closeDialog": "Close dialog",
       "noSelection": "Select an offer",
-      "selectHint": "Choose an item from the list to inspect its returned fields.",
-      "noFields": "This section is not included in the fields returned by APIGW.",
-      "translationNeedsId": "A product offer ID is required to request translations.",
-      "responseNote": "Values shown here come from the selected APIGW response."
+      "selectHint": "Choose an item from the list to inspect its saved fields.",
+      "noFields": "There are no saved fields in this section.",
+      "responseNote": "Values shown here are stored in the local catalog."
+    },
+    "editor": {
+      "createTitle": "Create product offer",
+      "editTitle": "Edit product offer",
+      "description": "Manage the product offer and its additional JSON attributes.",
+      "name": "Offer name",
+      "family": "Product family",
+      "status": "Status",
+      "price": "Price",
+      "descriptionLabel": "Description",
+      "attributes": "Additional attributes (JSON object)",
+      "invalidAttributes": "Additional attributes must be valid JSON.",
+      "attributesObject": "Additional attributes must be a JSON object.",
+      "saveFailed": "The product offer could not be saved.",
+      "cancel": "Cancel",
+      "save": "Save offer",
+      "saving": "Saving…"
     },
     "footer": {
-      "disclaimer": "Sample catalog view · No sample records are displayed.",
-      "source": "Source: configured APIGW product catalog"
+      "disclaimer": "Product offers are managed and stored locally.",
+      "source": "Source: local PostgreSQL database"
     }
   }
 }

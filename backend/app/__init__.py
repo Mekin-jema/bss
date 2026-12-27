@@ -1,1 +1,1 @@
-"""Safaricom APIGW portal backend."""
+"""Local product catalog portal backend."""

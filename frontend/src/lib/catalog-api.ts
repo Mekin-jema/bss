@@ -8,43 +8,66 @@ export type JsonValue =
 
 export type CatalogPayload = { payload: JsonValue };
 export type CatalogFilters = {
-  productSpecificationsTypeId?: string;
-  productFamilyId?: string;
-  productOfferGroupId?: string;
-  productSubGroupId?: string;
+  family?: string;
+  status?: string;
 };
 
-const FILTER_QUERY_KEYS = {
-  productSpecificationsTypeId: "productSpecifications.type.id",
-  productFamilyId: "productFamily.id",
-  productOfferGroupId: "productOfferGroup.id",
-  productSubGroupId: "productSubGroup.id",
-} as const;
+export type ProductOfferInput = {
+  name: string;
+  productFamily: string | null;
+  status: string;
+  price: number | null;
+  description: string | null;
+  attributes: Record<string, JsonValue>;
+};
 
 export async function fetchProductOffers(filters: CatalogFilters): Promise<CatalogPayload> {
   const params = new URLSearchParams();
-  for (const [key, queryKey] of Object.entries(FILTER_QUERY_KEYS)) {
-    const value = filters[key as keyof CatalogFilters]?.trim();
-    if (value) params.set(queryKey, value);
+  for (const key of ["family", "status"] as const) {
+    const value = filters[key]?.trim();
+    if (value) params.set(key, value);
   }
   const suffix = params.size ? `?${params.toString()}` : "";
   return request(`/api/catalog/product-offers${suffix}`);
 }
 
-export async function fetchOfferTranslations(offerId: string): Promise<CatalogPayload> {
-  return request(`/api/catalog/product-offers/${encodeURIComponent(offerId)}/translations`);
+export async function createProductOffer(offer: ProductOfferInput): Promise<CatalogPayload> {
+  return request("/api/catalog/product-offers", {
+    method: "POST",
+    body: JSON.stringify(offer),
+  });
 }
 
-async function request(path: string): Promise<CatalogPayload> {
-  const response = await fetch(path, { headers: { Accept: "application/json" } });
+export async function updateProductOffer(
+  offerId: string,
+  offer: Partial<ProductOfferInput>,
+): Promise<CatalogPayload> {
+  return request(`/api/catalog/product-offers/${encodeURIComponent(offerId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(offer),
+  });
+}
+
+export async function deleteProductOffer(offerId: string): Promise<void> {
+  const response = await fetch(`/api/catalog/product-offers/${encodeURIComponent(offerId)}`, {
+    method: "DELETE",
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) throw await requestError(response);
+}
+
+async function request(path: string, options: RequestInit = {}): Promise<CatalogPayload> {
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      Accept: "application/json",
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...options.headers,
+    },
+  });
   const body: unknown = await response.json();
   if (!response.ok) {
-    const message =
-      typeof body === "object" && body !== null && "error" in body &&
-      typeof body.error === "object" && body.error !== null && "message" in body.error
-        ? String(body.error.message)
-        : "The catalog request failed.";
-    throw new Error(message);
+    throw errorFromBody(body);
   }
   if (
     typeof body !== "object" ||
@@ -55,6 +78,25 @@ async function request(path: string): Promise<CatalogPayload> {
     throw new Error("The catalog service returned an unexpected response.");
   }
   return body as CatalogPayload;
+}
+
+async function requestError(response: Response): Promise<Error> {
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    return new Error("The catalog request failed.");
+  }
+  return errorFromBody(body);
+}
+
+function errorFromBody(body: unknown): Error {
+  const message =
+    typeof body === "object" && body !== null && "error" in body &&
+    typeof body.error === "object" && body.error !== null && "message" in body.error
+      ? String(body.error.message)
+      : "The catalog request failed.";
+  return new Error(message);
 }
 
 export function extractOffers(payload: JsonValue): Record<string, JsonValue>[] {
@@ -87,17 +129,7 @@ export function offerField(offer: Record<string, JsonValue>, candidates: string[
 }
 
 export function offerId(offer: Record<string, JsonValue>, index: number): string {
-  return offerField(offer, ["id", "offerId", "productOfferingId", "productOfferId"]) || `row-${index}`;
-}
-
-export function getTotalCount(payload: JsonValue): number | null {
-  if (!isRecord(payload)) return null;
-  for (const key of ["total", "totalCount", "totalElements", "recordsTotal"]) {
-    const value = payload[key];
-    if (typeof value === "number" && Number.isFinite(value) && value >= 0) return value;
-  }
-  const nested = payload.data;
-  return isRecord(nested) ? getTotalCount(nested) : null;
+  return offerField(offer, ["id"]) || `row-${index}`;
 }
 
 function isRecord(value: JsonValue | undefined): value is Record<string, JsonValue> {

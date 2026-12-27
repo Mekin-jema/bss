@@ -1,7 +1,7 @@
 [project]
 name = "safaricom-apigw-portal"
 version = "0.1.0"
-description = "Read-only Safaricom APIGW product catalog dashboard"
+description = "Locally managed product catalog portal"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.141.1",

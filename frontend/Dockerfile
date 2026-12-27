@@ -13,12 +13,29 @@ FROM base AS deps
 
 WORKDIR /app
 
-COPY package.json bun.lock* ./
+COPY package.json ./
 
-RUN bun install --frozen-lockfile
+RUN bun install
 
 # ==========================================
-# Stage 3: Build
+# Stage 3: Testing
+# ==========================================
+FROM deps AS test
+
+COPY . .
+
+RUN bun run type-check && bun run test:run && bunx eslint \
+    src/app/api/catalog/product-offers/route.ts \
+    "src/app/api/catalog/product-offers/[offerId]/route.ts" \
+    src/components/catalog/catalog-dashboard.tsx \
+    src/components/catalog/offer-detail.tsx \
+    src/lib/catalog-api.ts \
+    src/lib/catalog-api.test.ts \
+    src/lib/catalog-proxy.ts \
+    --max-warnings 0
+
+# ==========================================
+# Stage 4: Build
 # ==========================================
 FROM base AS builder
 
@@ -32,7 +49,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN bun run build
 
 # ==========================================
-# Stage 4: Production
+# Stage 5: Production
 # ==========================================
 FROM base AS runner
 

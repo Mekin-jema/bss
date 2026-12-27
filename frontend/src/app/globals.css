@@ -195,7 +195,7 @@ button.nav-subitem:hover { color: var(--green-deep); background: #f6faf7; }
 .subtle-button { display: inline-flex; gap: 6px; align-items: center; border: 1px solid #e1e8e3; background: white; color: #66736b; border-radius: 4px; padding: 7px 10px; font-size: 10px; }
 .subtle-button:hover { border-color: #9cc9a8; color: var(--green-deep); }
 
-.filters-box { padding: 11px 15px; display: grid; grid-template-columns: repeat(4, minmax(125px, 1fr)) auto; gap: 11px; align-items: end; border-bottom: 1px solid #edf0ee; background: #fafbfc; }
+.filters-box { padding: 11px 15px; display: grid; grid-template-columns: repeat(2, minmax(125px, 1fr)) auto; gap: 11px; align-items: end; border-bottom: 1px solid #edf0ee; background: #fafbfc; }
 .filter-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; color: #626e67; font-size: 9px; }
 .filter-actions { display: flex; justify-content: end; gap: 7px; align-items: center; }
 .clear-button, .apply-button { border-radius: 3px; padding: 7px 9px; font-size: 9px; white-space: nowrap; }
@@ -286,6 +286,16 @@ button.nav-subitem:hover { color: var(--green-deep); background: #f6faf7; }
 .ui-dialog-title { margin: 0; color: #4d5c53; font-size: 15px; font-weight: 650; }
 .ui-dialog-description { margin: 6px 0 13px; color: #87928b; font-size: 10px; line-height: 1.5; }
 .ui-dialog-content .raw-json { max-height: 55vh; overflow: auto; padding: 12px; border: 1px solid #edf0ee; border-radius: 4px; background: #fafbfa; }
+.offer-editor-dialog { width: min(540px, calc(100vw - 28px)); }
+.offer-editor-form { display: flex; flex-direction: column; gap: 12px; }
+.editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.editor-field { display: flex; flex-direction: column; gap: 5px; color: #626e67; font-size: 10px; }
+.editor-textarea { width: 100%; resize: vertical; min-height: 70px; border: 1px solid #dce3df; border-radius: 4px; background: #fff; padding: 8px 9px; color: #4a5750; font: inherit; font-size: 10px; }
+.editor-json-input { font: 10px/1.5 Consolas, monospace; }
+.editor-actions, .detail-actions { display: flex; align-items: center; gap: 7px; }
+.editor-actions { justify-content: flex-end; padding-top: 3px; }
+.form-error { margin: 0; color: #a13d35; font-size: 10px; }
+.detail-actions { flex-wrap: wrap; justify-content: flex-end; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .detail-fields { margin: 0; display: flex; flex-direction: column; }
 .detail-field { display: grid; grid-template-columns: minmax(130px, 25%) minmax(0, 1fr); border-bottom: 1px solid #eef0ef; min-height: 29px; font-size: 9px; }
